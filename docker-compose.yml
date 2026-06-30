@@ -1,0 +1,138 @@
+# ============================================================
+# 金融数据智能清洗与分析平台 — Docker Compose 一键部署
+# ============================================================
+# 启动: docker compose up -d
+# 停止: docker compose down
+# 日志: docker compose logs -f
+
+version: "3.8"
+
+services:
+  # ============================================================
+  # PostgreSQL 数据库
+  # ============================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: fin_platform_postgres
+    environment:
+      POSTGRES_DB: financial_platform
+      POSTGRES_USER: platform_admin
+      POSTGRES_PASSWORD: 78N6vDBN7aNSqB0ZYaRjlg
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform_admin -d financial_platform"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fin_platform_network
+
+  # ============================================================
+  # Redis 缓存 + 消息队列
+  # ============================================================
+  redis:
+    image: redis:7-alpine
+    container_name: fin_platform_redis
+    command: redis-server --requirepass RAk9BNdq7xp9T555rt-_WA --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "--pass", "RAk9BNdq7xp9T555rt-_WA", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fin_platform_network
+
+  # ============================================================
+  # FastAPI 后端服务
+  # ============================================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fin_platform_backend
+    env_file:
+      - ./backend/.env
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+      - DATABASE_URL=postgresql+asyncpg://platform_admin:78N6vDBN7aNSqB0ZYaRjlg@postgres:5432/financial_platform
+      - REDIS_URL=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/0
+      - CELERY_BROKER_URL=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    networks:
+      - fin_platform_network
+
+  # ============================================================
+  # Celery Worker（CPU 密集型清洗任务）
+  # ============================================================
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fin_platform_celery
+    env_file:
+      - ./backend/.env
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+      - CELERY_BROKER_URL=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A app.tasks worker -Q cleaning,analysis --loglevel=info --concurrency=4
+    networks:
+      - fin_platform_network
+
+  # ============================================================
+  # Celery Beat（定时任务调度 — 可选）
+  # ============================================================
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fin_platform_beat
+    env_file:
+      - ./backend/.env
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+      - CELERY_BROKER_URL=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A app.tasks beat --loglevel=info
+    networks:
+      - fin_platform_network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  fin_platform_network:
+    driver: bridge
