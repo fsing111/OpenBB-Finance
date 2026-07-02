@@ -1,11 +1,9 @@
 # ============================================================
-# 金融数据智能清洗与分析平台 — Docker Compose 一键部署
+# 金融数据智能清洗与分析平台 — Docker Compose 一键开发运行
 # ============================================================
-# 启动: docker compose up -d
+# 启动: docker compose up --build
 # 停止: docker compose down
 # 日志: docker compose logs -f
-
-version: "3.8"
 
 services:
   # ============================================================
@@ -60,12 +58,14 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      - POSTGRES_HOST=postgres
-      - REDIS_HOST=redis
-      - DATABASE_URL=postgresql+asyncpg://platform_admin:78N6vDBN7aNSqB0ZYaRjlg@postgres:5432/financial_platform
-      - REDIS_URL=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/0
-      - CELERY_BROKER_URL=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      DATABASE_URL: postgresql+asyncpg://platform_admin:78N6vDBN7aNSqB0ZYaRjlg@postgres:5432/financial_platform
+      REDIS_URL: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/0
+      CELERY_BROKER_URL: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
+      CREATE_TABLES_ON_STARTUP: "true"
+      CORS_ORIGINS: '["http://localhost:5173", "http://127.0.0.1:5173"]'
     ports:
       - "8000:8000"
     depends_on:
@@ -76,6 +76,39 @@ services:
     volumes:
       - ./backend:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - fin_platform_network
+
+  # ============================================================
+  # Vue + Vite 前端开发服务
+  # ============================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: fin_platform_frontend
+    environment:
+      VITE_API_BASE: /api/v1
+      VITE_PROXY_TARGET: http://backend:8000
+    ports:
+      - "5173:5173"
+    depends_on:
+      backend:
+        condition: service_started
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    command: npm run dev -- --host 0.0.0.0 --port 5173
     networks:
       - fin_platform_network
 
@@ -90,23 +123,30 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      - POSTGRES_HOST=postgres
-      - REDIS_HOST=redis
-      - CELERY_BROKER_URL=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      REDIS_URL: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/0
+      DATABASE_URL: postgresql+asyncpg://platform_admin:78N6vDBN7aNSqB0ZYaRjlg@postgres:5432/financial_platform
+      CELERY_BROKER_URL: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    volumes:
+      - ./backend:/app
     command: celery -A app.tasks worker -Q cleaning,analysis --loglevel=info --concurrency=4
     networks:
       - fin_platform_network
 
   # ============================================================
-  # Celery Beat（定时任务调度 — 可选）
+  # Celery Beat（定时任务调度 — 手动启用）
+  # 启动: docker compose --profile scheduler up celery-beat
   # ============================================================
   celery-beat:
+    profiles:
+      - scheduler
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -114,15 +154,19 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      - POSTGRES_HOST=postgres
-      - REDIS_HOST=redis
-      - CELERY_BROKER_URL=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      REDIS_URL: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/0
+      DATABASE_URL: postgresql+asyncpg://platform_admin:78N6vDBN7aNSqB0ZYaRjlg@postgres:5432/financial_platform
+      CELERY_BROKER_URL: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:RAk9BNdq7xp9T555rt-_WA@redis:6379/2
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    volumes:
+      - ./backend:/app
     command: celery -A app.tasks beat --loglevel=info
     networks:
       - fin_platform_network
@@ -131,6 +175,8 @@ volumes:
   postgres_data:
     driver: local
   redis_data:
+    driver: local
+  frontend_node_modules:
     driver: local
 
 networks:

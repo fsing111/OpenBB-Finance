@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     # --- OpenBB ---
     OPENBB_LOCAL_PATH: str = "../openbb_platform"
 
+    # --- 文件存储 ---
+    UPLOAD_DIR: str = "./uploads"
+    OUTPUT_DIR: str = "./outputs"
+    CREATE_TABLES_ON_STARTUP: bool = False
+
     # --- CORS ---
     CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 

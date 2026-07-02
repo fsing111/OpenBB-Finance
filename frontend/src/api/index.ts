@@ -5,7 +5,7 @@ import axios from 'axios'
 import { useAuthStore } from '@/store/auth'
 import router from '@/router'
 
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000/api/v1'
+const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1'
 
 const apiClient = axios.create({
   baseURL: API_BASE,

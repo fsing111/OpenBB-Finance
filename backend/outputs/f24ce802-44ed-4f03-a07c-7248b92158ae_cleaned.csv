@@ -1,0 +1,10 @@
+﻿employee_name,salary,join_date,is_active,department,age,performance_rating
+Alice,50000.0,2021-01-15 00:00:00,Yes,Sales,25.0,4.5
+Bob,60000.0,2021-01-20 00:00:00,No,IT,30.0,3.8
+Charlie,55000.0,2021-03-10 00:00:00,yes,Sales,45.5,4.1
+David,30000.0,2022-03-05 00:00:00,TRUE,HR,28.0,3.9
+Eve,78000.0,2022-07-01 00:00:00,False,IT,35.0,4.549999999999999
+Alice,70000.0,2022-08-15 00:00:00,Y,Sales,40.0,3.95
+Frank,52500.0,2022-08-23 12:00:00,N,HR,17.5,3.35
+Grace,45000.0,2022-09-01 00:00:00,Yes,Marketing,29.0,4.0
+Heidi,48000.0,2022-10-12 00:00:00,no,Marketing,31.0,3.6

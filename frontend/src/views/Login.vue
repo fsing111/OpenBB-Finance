@@ -1,33 +1,50 @@
 <template>
-  <div class="login-container">
-    <el-card class="login-card">
-      <h1 class="login-title">🔐 登录</h1>
-      <el-form
-        :model="form"
-        :rules="rules"
-        ref="formRef"
-        label-position="top"
-        @submit.prevent="handleLogin"
-      >
-        <el-form-item label="用户名" prop="username">
-          <el-input v-model="form.username" placeholder="请输入用户名" />
+  <div class="flex items-center justify-center" style="min-height: calc(100vh - 56px);">
+    <el-card style="width: 400px; padding: 8px;">
+      <!-- Logo + Brand -->
+      <div style="text-align: center; margin-bottom: 32px;">
+        <div class="logo-icon" style="margin: 0 auto 12px;">O</div>
+        <h1 style="font-size: 16px; font-weight: 600; color: var(--el-text-color-primary); margin-bottom: 4px;">OpenBB Finance</h1>
+        <p style="font-size: 11px; color: var(--el-text-color-secondary);">AI-Driven Financial Intelligence Platform</p>
+      </div>
+
+      <el-form @submit.prevent="handleLogin" label-position="top">
+        <el-form-item label="Username">
+          <el-input
+            v-model="form.username"
+            placeholder="Enter your username"
+            :prefix-icon="User"
+            clearable
+          />
         </el-form-item>
-        <el-form-item label="密码" prop="password">
+
+        <el-form-item label="Password">
           <el-input
             v-model="form.password"
             type="password"
-            placeholder="请输入密码"
+            placeholder="Enter your password"
+            :prefix-icon="Lock"
             show-password
+            clearable
           />
         </el-form-item>
+
         <el-form-item>
-          <el-button type="primary" native-type="submit" :loading="loading" block>
-            登录
+          <el-button
+            type="primary"
+            native-type="submit"
+            :loading="loading"
+            :disabled="!form.username || !form.password"
+            style="width: 100%;"
+          >
+            {{ loading ? 'Signing in...' : 'Sign In' }}
           </el-button>
         </el-form-item>
-        <el-form-item>
-          <el-button text @click="$router.push('/register')">没有账号？立即注册</el-button>
-        </el-form-item>
+
+        <div style="text-align: center; font-size: 12px; color: var(--el-text-color-secondary);">
+          Don't have an account?
+          <router-link to="/register" style="color: var(--el-color-primary); font-weight: 500;">Create one</router-link>
+        </div>
       </el-form>
     </el-card>
   </div>
@@ -37,62 +54,29 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/store/auth'
+import { User, Lock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
 
 const router = useRouter()
 const authStore = useAuthStore()
-const formRef = ref<FormInstance>()
 const loading = ref(false)
 
-const form = reactive({
-  username: '',
-  password: '',
-})
-
-const rules: FormRules = {
-  username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-  ],
-}
+const form = reactive({ username: '', password: '' })
 
 async function handleLogin() {
-  if (!formRef.value) return
-  await formRef.value.validate(async (valid) => {
-    if (!valid) return
-    loading.value = true
-    try {
-      await authStore.login(form.username, form.password)
-      ElMessage.success('登录成功')
-      router.push('/cleaning')
-    } catch (error: any) {
-      const msg = error.response?.data?.detail || '登录失败'
-      ElMessage.error(msg)
-    } finally {
-      loading.value = false
-    }
-  })
+  if (!form.username || !form.password) {
+    ElMessage.warning('Please enter username and password')
+    return
+  }
+  loading.value = true
+  try {
+    await authStore.login(form.username, form.password)
+    ElMessage.success('Signed in successfully')
+    router.push('/cleaning')
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.detail || 'Login failed')
+  } finally {
+    loading.value = false
+  }
 }
 </script>
-
-<style scoped>
-.login-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: calc(100vh - 120px);
-}
-
-.login-card {
-  width: 400px;
-}
-
-.login-title {
-  text-align: center;
-  margin-bottom: 24px;
-  font-size: 22px;
-}
-</style>

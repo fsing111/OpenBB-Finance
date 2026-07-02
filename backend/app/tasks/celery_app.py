@@ -15,8 +15,11 @@ celery_app = Celery(
     "financial_platform",
     broker=settings.CELERY_BROKER_URL,
     backend=settings.CELERY_RESULT_BACKEND,
-    include=["app.tasks.cleaning_tasks"],
+    include=["app.tasks.cleaning_tasks"],  # 第3周追加: "app.tasks.analysis_tasks"
 )
+
+# 兼容别名：某些容器运行环境下会通过 `from app.tasks.celery_app import app` 加载
+app = celery_app
 
 # Celery 配置
 celery_app.conf.update(
@@ -34,5 +37,6 @@ celery_app.conf.update(
 # 按队列路由
 celery_app.conf.task_routes = {
     "app.tasks.cleaning_tasks.*": {"queue": "cleaning"},
-    "app.tasks.analysis_tasks.*": {"queue": "analysis"},
+    # 第3周追加:
+    # "app.tasks.analysis_tasks.*": {"queue": "analysis"},
 }
